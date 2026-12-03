@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explora la resposta temporal, els pols, el seguiment i l’error estacionari de sistemes LTI.">
+  <meta name="theme-color" content="#007f6b">
+  <title>Explorador LTI · Resposta i seguiment</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./estils.css?v=scale8">
+  <link rel="stylesheet" href="./workspace.css?v=scale8">
+  <script defer src="./model.js?v=scale8"></script>
+  <script defer src="./dynamics.js?v=scale8"></script>
+  <script defer src="./app.js?v=scale8"></script>
+  <script defer src="./tracking.js?v=scale8"></script>
+  <script defer src="./layout.js?v=scale8"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Explorador LTI, inici"><span class="brand-mark" aria-hidden="true">G<span>(s)</span></span><span><strong>Explorador LTI</strong><small>Resposta temporal · Seguiment i error</small></span></a>
+    <div class="top-actions"><button id="expand" type="button" class="quiet" aria-pressed="false">Ampliar gràfics</button><button id="theme" type="button" class="icon-button" aria-label="Activar tema fosc" title="Canviar tema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"/></svg></button></div>
+  </header>
+  <nav class="module-tabs" role="tablist" aria-label="Mòduls de l’explorador"><button id="tab-plant" role="tab" aria-selected="true" aria-controls="plant-panel" tabindex="0">Resposta de la planta</button><button id="tab-tracking" role="tab" aria-selected="false" aria-controls="tracking-panel" tabindex="-1">Seguiment i error estacionari</button><span>Versió local de prova</span></nav>
+  <div class="workspace" id="plant-panel" role="tabpanel" aria-labelledby="tab-plant">
+    <aside class="sidebar" aria-label="Controls del sistema">
+      <div class="section-label">MODEL I PARÀMETRES</div>
+      <div class="segmented" aria-label="Ordre del sistema"><button id="order1" type="button" aria-pressed="false">Primer ordre</button><button id="order2" type="button" aria-pressed="true">Segon ordre</button></div>
+      <label class="field-label" for="preset">Exemple de resposta</label>
+      <select id="preset"><option value="">Personalitzat</option></select>
+      <div id="parameters"></div>
+      <section class="input-controls"><div class="section-label">ENTRADA</div><label class="field-label" for="plant-input">Forma de l’entrada x(t)</label><select id="plant-input"><option value="step">Esglaó (step)</option><option value="impulse">Impuls ideal</option><option value="ramp">Rampa</option><option value="parabola">Paràbola</option></select><label class="inline-field" for="plant-amplitude"><span id="plant-amplitude-label">Amplitud A</span><input id="plant-amplitude" type="number" value="1" min="-10000" max="10000" step="any"></label><p class="field-help" id="plant-input-help">x(t) = A·u(t)</p></section>
+      <div id="input-error" role="alert" class="input-error" hidden></div>
+      <section class="view-controls">
+        <div class="section-label">VISUALITZACIÓ</div>
+        <div id="first-controls">
+          <label class="field-label" for="time-mode">Eix temporal</label>
+          <select id="time-mode"><option value="seconds">Temps en segons</option><option value="normalized">Temps normalitzat t/τ</option></select>
+          <label class="check"><input type="checkbox" id="percent"> Sortida en % del valor final</label>
+        </div>
+        <label id="auto-wrap" class="check"><input type="checkbox" id="auto"> Horitzó automàtic</label>
+        <label id="end-wrap" class="inline-field" for="end"><span>Temps final <small>(s)</small></span><input id="end" type="number" min="0.001" max="100000" step="any" value="20"></label>
+
+      </section>
+      <button id="reset" type="button" class="reset-button">Restablir paràmetres</button>
+      <p class="sidebar-help">Arrossega els controls o introdueix valors exactes. Els canvis s’apliquen a l’instant.</p>
+      <div class="local-note"><span aria-hidden="true">◈</span> Càlcul local al navegador</div>
+    </aside>
+    <main id="main">
+      <section class="trace-card" id="plant-trace" aria-label="De l’entrada a la resposta temporal">
+        <div><span>Entrada</span><math><mrow><mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mi>u</mi><mo>(</mo><mi>t</mi><mo>)</mo></mrow></math></div><b aria-hidden="true">⟹</b>
+        <div><span>Transformada</span><math><mrow><mi>X</mi><mo>(</mo><mi>s</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mi>s</mi></mfrac></mrow></math></div><b aria-hidden="true">⟹</b>
+        <div><span>Sortida en Laplace</span><math><mrow><mi>Y</mi><mo>(</mo><mi>s</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mi>G</mi><mo>(</mo><mi>s</mi><mo>)</mo></mrow><mi>s</mi></mfrac></mrow></math></div><b aria-hidden="true">⟹</b>
+        <div><span>Antitransformada</span><math><mrow><mi>y</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msup><mi>ℒ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>{</mo><mi>Y</mi><mo>(</mo><mi>s</mi><mo>)</mo><mo>}</mo></mrow></math></div>
+      </section>
+      <section aria-label="Funcions de transferència">
+        <div class="model-meta"><span id="model-caption">Sistema de segon ordre</span><span id="configured"></span></div>
+        <div class="transfer-grid" id="transfer-grid"><article class="transfer-card"><h2>Model canònic</h2><div id="canonical" class="formula"></div></article><article class="transfer-card"><h2>Model exacte</h2><div id="numeric" class="formula"></div></article><article id="approx-card" class="transfer-card approximation" hidden><h2>Aproximació pel pol dominant</h2><div id="approx" class="formula"></div></article></div>
+      </section>
+      <div class="status-strip" aria-label="Resum del sistema" aria-live="polite"><span id="regime" class="badge"></span><span id="poles-summary"></span><span id="dominance" class="metric"></span><span id="settling-summary" class="metric"></span></div>
+      <section class="charts" aria-label="Gràfics interactius">
+        <article class="chart-card time-card">
+          <div class="chart-title"><div><h2 id="plant-response-title">Resposta a l’esglaó</h2><p id="time-subtitle">Entrada unitària · Condicions inicials nul·les</p></div><button id="export-time" class="icon-button" type="button" aria-label="Descarregar la resposta en SVG" title="Descarregar SVG"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg></button></div>
+          <div id="plant-oscillation-metrics" class="oscillation-metrics" hidden><span id="plant-frequency"></span><button id="plant-peak" type="button"></button></div>
+          <div class="time-axis-toolbar" role="group" aria-label="Temps i escala vertical de la resposta">
+            <div class="axis-group"><label for="chart-end">Temps <small>(s)</small></label><button type="button" data-time-axis="x-in" aria-label="Menys temps" title="Reduir el temps final a la meitat">−</button><input id="chart-end" type="number" min="0.001" max="100000" step="any" value="20" aria-label="Temps final del gràfic en segons"><button type="button" data-time-axis="x-out" aria-label="Més temps" title="Duplicar el temps final">+</button></div>
+            <div class="axis-group"><span>Escala</span><button type="button" data-time-axis="y-out" aria-label="Allunyar l’escala vertical" title="Allunyar l’escala vertical">−</button><button type="button" data-time-axis="y-in" aria-label="Ampliar l’escala vertical" title="Ampliar l’escala vertical">+</button><button id="time-y-auto" type="button" title="Ajustar l’escala vertical a les dades; es recalcula en canviar paràmetres">Auto</button></div>
+            <details id="time-axis-details" class="axis-details"><summary aria-label="Límits de l’escala vertical" title="Límits exactes de l’escala vertical">⋯</summary><div class="axis-popover"><strong>Límits de l’escala vertical</strong><small id="time-y-unit"></small><div id="fixed-wrap"><label class="check"><input id="fixed-y" type="checkbox" checked> Fixar l’escala vertical</label><div id="y-limits" class="two-fields"><label for="y-min">Mínim<input id="y-min" type="number" value="-0.2" step="any"></label><label for="y-max">Màxim<input id="y-max" type="number" value="5.5" step="any"></label></div></div><p>Els límits manuals es mantenen en canviar els paràmetres. El temps sempre es configura en segons, també amb t/τ.</p></div></details>
+          </div>
+          <div id="time-chart" class="chart-host"></div><div id="plant-cursor-readout" class="cursor-readout" aria-live="off"></div><div id="time-legend" class="chart-legend"></div>
+        </article>
+        <article class="chart-card pole-card">
+          <div class="chart-title"><div><h2>Pla de pols i zeros</h2><p>Eixos fixos mentre canvies els paràmetres</p></div><button id="export-poles" class="icon-button" type="button" aria-label="Descarregar el pla de pols en SVG" title="Descarregar SVG"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg></button></div>
+          <div class="pole-toolbar"><select id="pole-view" aria-label="Vista del pla de pols"><option value="full">Recorregut complet</option><option value="detail">Detall de l’origen (±5)</option><option value="manual">Zoom manual</option></select><button id="fit-poles" type="button" class="small-button">Enquadrar</button></div>
+          <div id="pole-chart" class="chart-host" aria-label="Pla de pols: roda per ampliar, arrossega per desplaçar"></div>
+          <div class="pole-path-toolbar"><label class="sr-only" for="pole-path">Recorregut que es mostra</label><select id="pole-path" aria-label="Recorregut que es mostra"><option value="xi">Recorregut de ξ · ωₙ fix</option><option value="wn">Recorregut de ωₙ · ξ fix</option><option value="none">Només pols actuals</option></select><label class="check"><input id="trail" type="checkbox"> Rastre recent</label><button id="clear-trail" type="button" class="text-button" title="Netejar el rastre recent">Netejar</button></div><div class="pole-key"><span><b class="pole-key-current">×</b> Pols actuals</span><span id="pole-path-key"><i></i> Recorregut</span></div>
+        </article>
+      </section>
+      <div id="chart-notes" class="chart-notes" role="status"></div>
+      <section class="interpretation card" aria-labelledby="interpret-title"><div class="interpret-head"><h2 id="interpret-title">Com interpretar la resposta</h2><span id="zero-note">Sense zeros finits</span></div><div id="interpretation"></div></section>
+      <details class="details-card card" id="details" open><summary>Dades i obtenció de la resposta <span>Valors numèrics i antitransformada</span></summary><div class="details-grid"><div class="table-scroll"><table id="data-table"><thead></thead><tbody></tbody></table></div><div class="derivation"><h3>De G(s) a y(t)</h3><div id="laplace-formula" class="derivation-formula"></div><div id="time-formula" class="derivation-formula"></div><p id="derivation-note"></p></div></div></details>
+      <footer class="page-footer"><span>Explorador LTI · Eina docent de sistemes de control</span><span>Primer i segon ordre · Sense instal·lació</span></footer>
+    </main>
+  </div>
+  <div class="workspace tracking-workspace" id="tracking-panel" role="tabpanel" aria-labelledby="tab-tracking" hidden>
+    <aside class="sidebar" aria-label="Controls del seguiment">
+      <div class="section-label">MODEL BASE</div>
+      <div class="segmented"><button id="cl-order1" aria-pressed="true" type="button">Primer ordre</button><button id="cl-order2" aria-pressed="false" type="button">Segon ordre</button></div>
+      <label class="field-label" for="cl-preset">Experiments preparats</label><select id="cl-preset"></select>
+      <div id="cl-parameters"></div>
+      <section class="input-controls"><div class="section-label">TIPUS DEL SISTEMA</div><label class="field-label" for="cl-type">Integradors purs del model</label><select id="cl-type"><option value="0">Tipus 0 · Sense integradors</option><option value="1">Tipus 1 · Un integrador</option><option value="2">Tipus 2 · Dos integradors</option></select><div id="cl-zero-controls"><label class="check"><input type="checkbox" id="cl-with-zero" checked> Model amb un zero</label><p class="field-help">El zero forma part del model d’estudi.</p></div></section>
+      <section class="input-controls"><div class="section-label">CONSIGNA</div><label class="field-label" for="cl-input">Entrada r(t)</label><select id="cl-input"><option value="step">Esglaó (step)</option><option value="ramp">Rampa</option><option value="parabola">Paràbola</option><option value="impulse">Impuls ideal</option></select><label class="inline-field" for="cl-amplitude"><span id="cl-amplitude-label">Amplitud A</span><input id="cl-amplitude" type="number" min="-10000" max="10000" step="any" value="1"></label><p class="field-help" id="cl-input-help"></p></section>
+      <section class="view-controls"><div class="section-label">VISUALITZACIÓ</div><label class="inline-field" for="cl-end"><span>Temps final <small>(s)</small></span><input id="cl-end" type="number" min="0.01" max="10000" step="any" value="20"></label><p class="field-help">Finestra temporal fixa en segons.</p><label class="check"><input id="cl-error-limit" type="checkbox" checked> Mostrar el límit teòric de l’error</label><label class="check"><input id="cl-shade-error" type="checkbox" checked> Sombrejar la diferència r(t) − y(t)</label></section>
+      <div id="cl-input-error" role="alert" class="input-error" hidden></div>
+      <button id="cl-reset" type="button" class="reset-button">Restablir experiment</button><div class="local-note"><span aria-hidden="true">◈</span> Càlcul local al navegador</div>
+    </aside>
+    <main id="tracking-main">
+      <section id="cl-input-definition" class="card input-definition"><div class="interpret-head"><h2 id="cl-input-name"></h2><span id="cl-input-amplitude"></span></div><div class="input-equations"><div id="cl-input-time"></div><div id="cl-input-laplace"></div></div></section>
+      <section class="card block-card"><div class="interpret-head"><h2>Seguiment amb realimentació unitària</h2><span>Condicions inicials nul·les</span></div><div id="cl-block-diagram" class="block-diagram"></div><p class="block-caption">El comparador forma E(s) = R(s) − H(s)Y(s). <strong>Amb H(s)=1: e(t) = r(t) − y(t).</strong></p></section>
+      <section aria-label="Model directe i llaç tancat">
+        <div class="model-meta"><span id="cl-model-caption"></span><span id="cl-configured"></span></div>
+        <div id="cl-base-formula" class="base-formula"></div>
+        <div class="transfer-grid cl-transfers loop-transfer-grid">
+          <article class="transfer-card loop-primary"><h2>Composició del model directe · G(s)</h2><div id="cl-forward-composition" class="formula"></div><p id="cl-forward-note" class="transfer-meaning"></p></article>
+          <article class="transfer-card loop-primary"><h2>Funció de transferència en llaç obert · L(s)</h2><div id="cl-loop-formula" class="formula"></div><p class="transfer-meaning">L(s) = G(s)H(s) · Realimentació configurada: H(s) = 1.</p></article>
+          <article class="transfer-card"><h2>Resposta · Consigna a sortida</h2><div id="cl-transfer-formula" class="formula"></div><p class="transfer-meaning">Com evoluciona la sortida davant la consigna. Realimentació configurada: H(s) = 1.</p></article>
+          <article class="transfer-card"><h2>Error · Consigna a error</h2><div id="cl-sensitivity-formula" class="formula"></div><p class="transfer-meaning">Error del comparador: E(s) = R(s) − H(s)Y(s). Amb H(s) = 1, coincideix amb l’error de seguiment.</p></article>
+        </div>
+        <details class="calculation-details card"><summary>Veure càlcul i expressions resultants</summary><div class="calculation-content"><div id="cl-direct-formula" class="derivation-formula"></div><div id="cl-transfer-result" class="derivation-formula"></div><div id="cl-sensitivity-result" class="derivation-formula"></div></div></details>
+        <details class="calculation-details card sensitivity-help"><summary>Més informació sobre aquestes funcions</summary><div class="calculation-content"><p>Amb realimentació negativa es defineixen la sensibilitat complementària T(s) i la sensibilitat S(s) a partir de L(s)=G(s)H(s):</p><div id="cl-sensitivity-definitions" class="sensitivity-definitions"></div><div id="cl-complementarity" class="complementarity"></div><p>S(s)=E(s)/R(s) relaciona la consigna amb l’error del comparador. També descriu la sensibilitat relativa de la transferència de consigna a sortida davant petites variacions de G(s), mantenint H(s) fix.</p><p>En el cas general T(s)=H(s)Y(s)/R(s), mentre que Y(s)/R(s)=G(s)/(1+G(s)H(s)). Com que aquí H(s)=1, T(s) coincideix amb la transferència de consigna a sortida.</p></div></details>
+      </section>
+      <section class="tracking-metrics" aria-label="Resultats de l’experiment" aria-live="polite"><article class="card"><span>Tipus del sistema</span><strong id="cl-type-result"></strong><small id="cl-order-result"></small></article><article class="card"><span>Estabilitat del llaç tancat</span><strong id="cl-stability-result"></strong><small id="cl-stability-detail"></small></article><article class="card"><span>Error estacionari teòric</span><strong id="cl-ess"></strong><small id="cl-ess-detail"></small></article></section>
+      <section class="tracking-charts" aria-label="Consigna, resposta i error"><article class="chart-card"><div class="chart-title"><div><h2>Consigna i resposta</h2><p id="cl-time-caption"></p></div><button id="cl-export-response" aria-label="Descarregar consigna i sortida en SVG" type="button" class="small-button">SVG</button></div><div id="cl-response-chart" class="chart-host"></div><div id="cl-cursor-readout" class="cursor-readout" aria-live="off"></div><div id="cl-response-legend" class="chart-legend"><span class="legend-item"><span class="swatch reference"></span>Consigna r(t)</span><span class="legend-item"><span class="swatch"></span>Sortida y(t)</span></div></article><article class="chart-card"><div class="chart-title"><div><h2>Error de seguiment</h2><p>Escala pròpia · e(t) = r(t) − y(t)</p></div><button id="cl-export-error" aria-label="Descarregar error en SVG" type="button" class="small-button">SVG</button></div><div id="cl-error-chart" class="chart-host"></div><div id="cl-error-legend" class="chart-legend"></div></article></section>
+      <div id="cl-chart-notes" class="chart-notes" role="status"></div>
+      <section class="card cl-reading" aria-label="Interpretació de l’error"><div class="interpret-head"><h2>Del transitori al règim permanent</h2><span id="cl-error-sample"></span></div><div id="cl-interpretation" class="interpretation-grid"></div></section>
+      <section class="tracking-bottom"><article class="chart-card pole-card"><div class="chart-title"><div><h2>Pols i zeros del llaç tancat</h2><p>× Pols de Y(s)/R(s) · ○ Zeros de Y(s)/R(s)</p></div><button id="cl-export-poles" aria-label="Descarregar pols del llaç en SVG" type="button" class="small-button">SVG</button></div><div class="pole-toolbar"><select id="cl-pole-view" aria-label="Vista del pla de pols"><option value="reference">Referència fixa</option><option value="fit">Enquadrar pols actuals</option><option value="manual">Zoom manual</option></select><button id="cl-fit-poles" class="small-button" type="button">Enquadrar</button><button id="cl-pole-reset" class="small-button" type="button">Restablir</button></div><div id="cl-pole-chart" class="chart-host" tabindex="0" aria-label="Pols del llaç tancat: roda per ampliar, arrossega per desplaçar"></div><div class="pole-footer"><label class="check"><input type="checkbox" id="cl-trail"> Rastre recent</label><button id="cl-clear-trail" class="text-button" type="button">Netejar</button><span>Roda: zoom · Arrossega: desplaça</span></div><p id="cl-pole-note" class="field-help"></p><details class="pole-data"><summary>Coordenades dels pols i zeros</summary><div id="cl-pole-data"></div></details></article>
+      <article class="card error-table-card"><div class="interpret-head"><h2>Tipus de sistema i error estacionari</h2></div><p id="cl-table-condition" class="table-condition"></p><div class="table-scroll"><table id="cl-error-table"></table></div><div id="cl-constants" class="error-constants"></div><p class="field-help">A representa l’amplitud de l’esglaó, el pendent de la rampa o l’acceleració de la paràbola. «No acotat (∞)» es refereix a la magnitud de l’error.</p><p id="cl-impulse-note" class="field-help"></p></article></section>
+      <details class="details-card card"><summary>Relació entre el model, el tipus i l’error <span>Desplega el raonament</span></summary><div class="tracking-derivation" id="cl-derivation"></div></details>
+      <footer class="page-footer"><span>Explorador LTI · Seguiment i error estacionari</span><span>Realimentació negativa · H(s) = 1</span></footer>
+    </main>
+  </div>
+  <noscript><p class="noscript">Cal activar JavaScript per interactuar amb l’explorador.</p></noscript>
+</body>
+</html>
